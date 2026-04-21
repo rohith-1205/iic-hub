@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    function isManager() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'manager';
+    }
+    
+    function isMember() {
+      return isAuthenticated() && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'member';
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Users collection - Users can only read/write their own profile, admins and managers can read all
+    match /users/{userId} {
+      allow read: if isAuthenticated(); // Allow all authenticated users to read users for attendance
+      allow write: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated();
+    }
+
+    // Tasks collection - Single task system with individual tracking
+    match /tasks/{taskId} {
+      // Anyone authenticated can read tasks
+      allow read: if isAuthenticated();
+      
+      // Admins and Managers can create tasks
+      allow create: if isAdmin() || isManager();
+      
+      // Admins can update/delete any task
+      allow update, delete: if isAdmin();
+      
+      // Managers can update/delete tasks they created
+      allow update, delete: if isManager() && 
+        resource.data.createdBy == request.auth.uid;
+      
+      // Members can update task status and progress for tasks assigned to them
+      allow update: if isMember() && 
+        (resource.data.assignedUserId == request.auth.uid || 
+         resource.data.assignedUserId == 'all_users') &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'progressMessage', 'updatedAt']);
+      
+      // User status subcollection for individual tracking
+      match /userStatus/{userId} {
+        // Anyone authenticated can read user statuses
+        allow read: if isAuthenticated();
+        
+        // Admins and Managers can create/update user statuses
+        allow create, update: if isAdmin() || isManager();
+        
+        // Members can create/update their own status (using set with merge)
+        allow create, update: if isMember() && 
+          request.auth.uid == userId &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['status', 'progressMessage', 'updatedAt', 'userId', 'userName']);
+        
+        // Admins can delete any user status
+        allow delete: if isAdmin();
+        
+        // Managers can delete user statuses for tasks they created
+        allow delete: if isManager() && 
+          get(/databases/$(database)/documents/tasks/$(taskId)).data.createdBy == request.auth.uid;
+      }
+    }
+
+    // Events collection - Event management rules
+    match /events/{eventId} {
+      // Anyone authenticated can read events
+      allow read: if isAuthenticated();
+      
+      // Admins and Managers can create events
+      allow create: if isAdmin() || isManager();
+      
+      // Admins can update/delete any event
+      allow update, delete: if isAdmin();
+      
+      // Managers can update/delete events they created
+      allow update, delete: if isManager() && 
+        resource.data.createdBy == request.auth.uid;
+      
+      // Managers can update event counters (presentCount, absentCount) for attendance
+      allow update: if isManager() && 
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['presentCount', 'absentCount']);
+    }
+
+    // Attendance collection - Attendance tracking rules
+    match /attendance/{attendanceId} {
+      // Anyone authenticated can read attendance records
+      allow read: if isAuthenticated();
+      
+      // Admins can create/update/delete any attendance record
+      allow create, update, delete: if isAdmin();
+      
+      // Managers can create/update/delete attendance records
+      allow create, update, delete: if isManager();
+      
+      // Members can update their own attendance status
+      allow update: if isMember() && 
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt']);
+    }
+
+    // Queries optimization - Allow efficient queries
+    match /users/{userId}/documents {
+      allow list: if isAuthenticated();
+    }
+    
+    match /tasks/{taskId}/documents {
+      allow list: if isAuthenticated();
+    }
+    
+    match /events/{eventId}/documents {
+      allow list: if isAuthenticated();
+    }
+    
+    match /attendance/{attendanceId}/documents {
+      allow list: if isAuthenticated();
+    }
+  }
+}
