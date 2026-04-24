@@ -46,6 +46,7 @@ class AuthService {
       'name': name,
       'email': email,
       'role': role,
+      'membershipStatus': 'active',
       'createdAt': FieldValue.serverTimestamp(),
     });
 
@@ -78,6 +79,67 @@ class AuthService {
   // ---------------- DELETE USER (FIRESTORE ONLY) ----------------
   Future<void> deleteUser({required String uid}) async {
     await _firestore.collection('users').doc(uid).delete();
+  }
+
+  // ---------------- MARK USER AS PAST (MEMBERSHIP STATUS) ----------------
+  Future<void> markUserAsPast({required String uid}) async {
+    await _firestore.collection('users').doc(uid).update({
+      'membershipStatus': 'past',
+      'statusChangedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // ---------------- RESTORE USER TO ACTIVE ----------------
+  Future<void> restoreUserToActive({required String uid}) async {
+    await _firestore.collection('users').doc(uid).update({
+      'membershipStatus': 'active',
+      'statusChangedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  // ---------------- ADD PAST MEMBER MANUALLY ----------------
+  Future<void> addPastMember({
+    required String name,
+    required String email,
+    required String role,
+    String? password,
+  }) async {
+    String uid;
+    
+    if (password != null && password.isNotEmpty) {
+      // Create Firebase Auth user if password is provided
+      final FirebaseApp secondaryApp = await Firebase.initializeApp(
+        name: 'SecondaryApp_${DateTime.now().millisecondsSinceEpoch}',
+        options: Firebase.app().options,
+      );
+
+      final FirebaseAuth secondaryAuth =
+          FirebaseAuth.instanceFor(app: secondaryApp);
+
+      final UserCredential result =
+          await secondaryAuth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      uid = result.user!.uid;
+      await secondaryAuth.signOut();
+      await secondaryApp.delete();
+    } else {
+      // Generate a custom UID if no password (record-only)
+      uid = 'past_${DateTime.now().millisecondsSinceEpoch}_${name.hashCode}';
+    }
+
+    await _firestore.collection('users').doc(uid).set({
+      'uid': uid,
+      'name': name,
+      'email': email,
+      'role': role,
+      'membershipStatus': 'past',
+      'createdAt': FieldValue.serverTimestamp(),
+      'statusChangedAt': FieldValue.serverTimestamp(),
+      'isManualPastMember': true,
+    });
   }
 
   // ---------------- PASSWORD RESET (EMAIL) ----------------
