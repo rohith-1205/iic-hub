@@ -233,6 +233,7 @@ class _ImprovedMarkAttendanceScreenState
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: CircleAvatar(
+                              backgroundColor: Colors.blue,
                               child: Text(
                                 user['name']
                                     .toString()
@@ -243,7 +244,6 @@ class _ImprovedMarkAttendanceScreenState
                                   color: Colors.white,
                                 ),
                               ),
-                              backgroundColor: Colors.blue,
                             ),
                             title: Text(
                               user['name'],

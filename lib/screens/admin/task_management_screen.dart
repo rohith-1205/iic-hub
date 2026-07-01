@@ -236,7 +236,7 @@ class _TaskManagementScreenState extends State<TaskManagementScreen> {
 
                         if (!_assignToAll) ...[
                           DropdownButtonFormField<String>(
-                            value: _selectedUserId,
+                            initialValue: _selectedUserId,
                             isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Assign to User *',

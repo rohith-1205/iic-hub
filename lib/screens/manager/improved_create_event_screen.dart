@@ -20,8 +20,8 @@ class _ImprovedCreateEventScreenState extends State<ImprovedCreateEventScreen> {
   // Member selection
   bool _includeAllMembers = true;
   List<Map<String, dynamic>> _allMembers = [];
-  Set<String> _selectedMembers = {};
-  Set<String> _excludedMembers = {};
+  final Set<String> _selectedMembers = {};
+  final Set<String> _excludedMembers = {};
 
   bool _loading = false;
 

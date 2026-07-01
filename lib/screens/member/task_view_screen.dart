@@ -91,7 +91,7 @@ class _TaskViewState extends State<TaskViewScreen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<TaskStatus>(
-                value: currentStatus,
+                initialValue: currentStatus,
                 decoration: const InputDecoration(border: OutlineInputBorder()),
                 items: TaskStatus.values.map((status) {
                   return DropdownMenuItem<TaskStatus>(

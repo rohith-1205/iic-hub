@@ -112,7 +112,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
 
             /// ROLE
             DropdownButtonFormField<String>(
-              value: _selectedRole,
+              initialValue: _selectedRole,
               decoration: const InputDecoration(
                 labelText: 'Role',
                 border: OutlineInputBorder(),
